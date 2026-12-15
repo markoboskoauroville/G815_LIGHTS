@@ -48,7 +48,7 @@ final class TapGuard {
 
     private let lock = NSLock()
     private var port: CFMachPort?, source: CFRunLoopSource?, loop: CFRunLoop?
-    private var wanted = false, state = State.stopped, judge = TapJudge(), restUntil = 0.0
+    private var wanted = false, state = State.stopped, judge = TapJudge(), restUntil = 0.0, dead = false
     private var n = 0, sum = 0.0, top = 0.0, began = 0.0    // since the last look (ms); began = a callback running now
     private var allN = 0, allSum = 0.0, allTop = 0.0, gaps = 0, looks = 0, written = -1
     private var watch: DispatchSourceTimer?
@@ -94,11 +94,14 @@ final class TapGuard {
         th.name = "tap " + name; th.qualityOfService = .userInteractive; th.start()
         ready.wait()
         lock.lock()
-        port = t; source = s; wanted = true; state = .on; began = 0
+        port = t; source = s; wanted = true; began = 0
+        // a tap made again (an app that wants to be first in the chain) does not escape its rest or its end
+        state = dead ? .off : TapGuard.clock() < restUntil ? .resting : .on
+        let live = state == .on
         // no App Nap while events wait for this process
         if filter { activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "input tap " + name) }
         lock.unlock()
-        CGEvent.tapEnable(tap: t, enable: true)
+        if live { CGEvent.tapEnable(tap: t, enable: true) }
         let w = DispatchSource.makeTimerSource(queue: TapGuard.queue)
         w.schedule(deadline: .now() + 5, repeating: 5, leeway: .milliseconds(500))
         w.setEventHandler { [weak self] in self?.look() }
@@ -136,7 +139,8 @@ final class TapGuard {
     private func called(_ type: CGEventType, _ e: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             lock.lock()
-            let again = state == .on ? port : nil           // our own switching off is not undone
+            // our own switching off is not undone, and its late message (the tap is on again by then) is no gap
+            let again = state == .on && port.map({ !CGEvent.tapIsEnabled(tap: $0) }) == true ? port : nil
             if again != nil { gaps += 1 }
             lock.unlock()
             if let t = again {
@@ -177,7 +181,7 @@ final class TapGuard {
         switch verdict {
         case .ok: break
         case .rest(let secs): state = .resting; restUntil = now + secs
-        case .off: state = .off
+        case .off: state = .off; dead = true
         }
         let write = verdict != .ok || (looks % 12 == 1 && allN != written)
         if write { written = allN }
