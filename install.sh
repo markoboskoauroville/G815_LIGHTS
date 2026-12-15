@@ -1,12 +1,17 @@
 #!/bin/sh
-# install.sh: build, then put the login agent in place and start it (no window). Run again after a change.
+# install.sh (v40): GitHub's Latest release into /Applications, signed "Mantra Apps", and the login agent that starts it.
+# Nothing is compiled on the Mac (MANTRA_MANIFEST modules/compile-on-github.md).
 set -e
 cd "$(dirname "$0")"
-./build.sh
-P=~/Library/LaunchAgents/community.auroville.g815lights.plist
-sed "s#\$HOME#$HOME#g" community.auroville.g815lights.plist > "$P"
-launchctl bootout gui/$(id -u) "$P" 2>/dev/null || true
-osascript -e 'quit app "G815 Lights"' 2>/dev/null || true
+L=community.auroville.g815lights; P=~/Library/LaunchAgents/$L.plist; A="/Applications/G815 Lights.app"
+T=$(mktemp -d)
+gh release download --repo markoboskoauroville/G815_LIGHTS --pattern G815-Lights.zip --dir "$T"
+ditto -x -k "$T/G815-Lights.zip" "$T"
+codesign --force --deep -s "Mantra Apps" "$T/G815 Lights.app"
+launchctl bootout gui/$(id -u)/$L 2>/dev/null || true
+osascript -e 'quit app id "community.auroville.g815lights"' 2>/dev/null || true
 sleep 1
+rm -rf "$A"; ditto "$T/G815 Lights.app" "$A"; rm -rf "$T"
+cp $L.plist "$P"
 launchctl bootstrap gui/$(id -u) "$P"
-echo "login agent installed and started: $P"
+echo "installed and started: $A, login agent $P"

@@ -1,6 +1,6 @@
 # build.yml: GitHub compiles the app and build/g815 on a Mac at every push, with build.sh as on Marko's Mac.
 # Signed ad hoc (SIGN=-): the "Mantra Apps" certificate lives only in his login keychain. The app it makes is for
-# checking the build; for his keyboard he still runs ./install.sh, so Input Monitoring stays with his signer.
+# signed again "Mantra Apps" on his Mac by the app's updater (or ./install.sh), so Input Monitoring stays with his signer.
 # A push to main also publishes the release v<VERSION> (VERSION in app/Views.swift), the one the version number
 # top right in the app opens (releases/latest); the same VERSION pushed again replaces that release's files.
 name: build
@@ -20,6 +20,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Swift version
         run: swiftc --version
+      - name: Tap tests (kit tap-guard, v40)
+        run: |
+          mkdir -p build
+          swiftc -O -swift-version 5 -parse-as-library app/TapGuard.swift tests/TapGuardTests.swift -o build/tap_tests
+          build/tap_tests
       - name: Build
         run: SIGN=- ./build.sh
       - name: Pack the app
@@ -40,5 +45,5 @@ jobs:
             gh release upload "v$V" build/G815-Lights.zip build/g815 --clobber
           else
             gh release create "v$V" build/G815-Lights.zip build/g815 --latest --target "$GITHUB_SHA" --title "G815 Lights v$V" \
-              --notes "Built by GitHub from $GITHUB_SHA, signed ad hoc. Unzip, then run it; for the keyboard at login use ./install.sh from the repo."
+              --notes "Built by GitHub from $GITHUB_SHA, signed ad hoc. Unzip into /Applications and sign it (install.sh does both)."
           fi

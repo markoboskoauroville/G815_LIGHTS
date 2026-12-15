@@ -175,3 +175,8 @@ The log showed every `night on/off` arriving, no error, the wire thread idle (sa
 - (15.11.2026, v38) Never store a command to replay it later: the 300 s "resume" of v36 remembered a 20 s pattern and made it endless, which Marko saw as "my keyboard starts a light show when I am away". Anything that starts by itself needs a visible switch in the window, default OFF.
 
 - (15.11.2026, v39) A rarely used setting goes at the bottom, not under the board; on/off is a macOS switch, never words with a bar between; a value and its −/+ sit together. When a light starts 'by itself', read ~/.g815/log.txt for the `from <agent>` of every POST before blaming the app: tests by other workers look like a ghost.
+
+## 15.12.2026: a filter tap on the main thread (v40)
+- Every key of the Mac waited for this app's main thread. A filter tap goes on its own thread, decides from a small locked plan, and is switched off while no key has a job.
+- macOS's latency figure for a tap (CGGetEventTapList) showed 3.2 s for this app while a timing probe at the tail of all taps measured 2.5 ms: it counts from event stamps. Only the callback's own time is evidence.
+- A replaced key's release must be the release of the key it was replaced by when it went DOWN, not by the bank chosen at the release.

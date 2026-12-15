@@ -5,7 +5,7 @@
 <plist version="1.0"><dict>
 <key>Label</key><string>community.auroville.g815lights</string>
 <key>ProgramArguments</key><array>
-  <string>/Users/markobosko/Developer/G815_LIGHTS/build/G815 Lights.app/Contents/MacOS/G815Lights</string>
+  <string>/Applications/G815 Lights.app/Contents/MacOS/G815Lights</string>
   <string>--background</string>
 </array>
 <key>RunAtLoad</key><true/>

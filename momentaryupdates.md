@@ -308,3 +308,10 @@ Status: coding v38.
 1. LIGHT SHOW row to the bottom, real macOS switch, caption (after N min of inactivity), − N MIN + together, AUTO (RANDOM), START NOW, no STOP, no stray OFF. — **Status:** v39
 2. Something still ran the show while idle. — **Status:** the log shows POSTs from Python-urllib / curl at 13:37–13:38 (a worker testing Queen commands), no other sender; v39 also stops an idle show the moment the switch is OFF.
 3. Other on/off choices as switches (header ON/OFF, LOCK, DELAYS). — **Status:** v39
+
+## 15.12.2026: the Mac does not answer clicks and keys (v40)
+
+> "Any other suspects which can cause this kind of delays and problems you simply need to check the code and fix the bugs with your worker."
+
+Reading: every app of ours that watches the keyboard or the mouse is checked; none may hold his input.
+Status: v40, the key taps off the main thread (kit tap-guard), the app moved to /Applications.

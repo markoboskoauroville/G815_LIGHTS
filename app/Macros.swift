@@ -17,6 +17,7 @@
 
 import AppKit
 import ApplicationServices
+import Combine
 
 /// one step: a key pressed or let go (the Mac's virtual key code), a wait, or a text typed as it is
 struct MacroStep: Codable, Equatable, Identifiable {
@@ -113,6 +114,51 @@ enum KeyCodes {
     }
 }
 
+/// v40: what the key taps decide from, kept ready by Macros on the main thread and read on the taps' threads under a short
+/// lock. The taps never touch the store, the window or anything that can wait.
+final class KeyPlan: @unchecked Sendable {
+    enum Mode { case idle, wait, replace, record }
+    private let lock = NSLock()
+    private var mode = Mode.idle
+    private var starts = Set<Int>()          // key codes that play a macro in the bank now chosen
+    private var remaps: [Int: Int] = [:]     // key code → the key code it types instead
+    private var triggers = Set<Int>()        // key codes that can be a trigger or be replaced (no modifiers)
+    private var swallowed = Set<Int>()       // downs taken: their ups are taken too
+    private var sent: [Int: Int] = [:]       // a replaced key held down: its up is the same key, whatever the bank is by then
+    enum Act: Equatable { case pass, swallow, play, trigger, replace, send(Int) }
+
+    func set(starts: Set<Int>, remaps: [Int: Int], triggers: Set<Int>) {
+        lock.lock(); self.starts = starts; self.remaps = remaps; self.triggers = triggers; lock.unlock()
+    }
+    func set(mode: Mode) { lock.lock(); self.mode = mode; lock.unlock() }
+    /// macOS or the guard switched the tap off: an up may have been missed
+    func forget() { lock.lock(); swallowed.removeAll(); sent.removeAll(); lock.unlock() }
+    /// false = no key has a job here, so the filter is switched off and typing does not pass through this app at all
+    var needed: Bool { lock.lock(); defer { lock.unlock() }; return mode != .idle || !starts.isEmpty || !remaps.isEmpty || !swallowed.isEmpty || !sent.isEmpty }
+
+    func down(_ c: Int) -> Act {
+        lock.lock(); defer { lock.unlock() }
+        switch mode {
+        case .replace: if triggers.contains(c) { swallowed.insert(c); mode = .idle; return .replace }; return .pass
+        case .wait: if triggers.contains(c) { swallowed.insert(c); mode = .record; return .trigger }; return .pass
+        case .record: return swallowed.contains(c) ? .swallow : .pass
+        case .idle: break
+        }
+        if swallowed.contains(c) { return .swallow }
+        if starts.contains(c) { swallowed.insert(c); return .play }
+        if let to = remaps[c] { sent[c] = to; return .send(to) }
+        return .pass
+    }
+    func up(_ c: Int) -> Act {
+        lock.lock(); defer { lock.unlock() }
+        if swallowed.remove(c) != nil { return .swallow }
+        if let to = sent.removeValue(forKey: c) { return .send(to) }
+        return .pass
+    }
+    /// is this key typed into the macro being recorded (the trigger itself, still held, is not)
+    func records(_ c: Int) -> Bool { lock.lock(); defer { lock.unlock() }; return mode == .record && !swallowed.contains(c) }
+}
+
 @MainActor
 final class Macros: ObservableObject {
     enum Rec: Equatable {
@@ -120,7 +166,7 @@ final class Macros: ObservableObject {
         case waitTrigger                 // MR pressed: the next key is the one that will play it
         case recording(String?)          // the trigger key; nil = recording in the editor, into `into`
     }
-    @Published var rec = Rec.idle
+    @Published var rec = Rec.idle { didSet { planMode() } }
     /// the macro the editor records into
     @Published var into: String?
     /// Accessibility: needed to catch keys other than G1–G5, and to play any macro
@@ -129,16 +175,21 @@ final class Macros: ObservableObject {
     @Published var last = ""
     @Published var keepDelays = true
     /// v28: the key waiting for its replacement ("REPLACE WITH THE NEXT KEY I PRESS")
-    @Published var replacing: String?
+    @Published var replacing: String? { didSet { planMode() } }
 
     unowned let store: Store
     /// the Mac's key code → the keyboard's key id; the ISO key left of 1 comes as 0x0A or 0x32
     let codeToId: [Int: String]
     let nameOf: [String: String]
-    private var tap: CFMachPort?
+    // v40 (15.12.2026): three taps on their own threads (TapGuard.swift), never the main one. Every key of the Mac waits for a
+    // filter tap: the main thread, busy with the window, the lights or a save, held his typing.
+    nonisolated let plan = KeyPlan()
+    private var keyTap: TapGuard?            // filter, keys: on only while a key of this bank plays a macro or is replaced
+    private var wheelTap: TapGuard?          // filter, the media keys only: Ctrl + the volume wheel
+    private var watchTap: TapGuard?          // listen only: the light show yields to typing, and recording
+    private var follow: AnyCancellable?
     private var steps: [MacroStep] = []
     private var lastAt: TimeInterval = 0
-    private var swallowed = Set<Int>()
     private var gDown = 0
     private var mrDown = false
     private let player = DispatchQueue(label: "g815.macro")
@@ -172,7 +223,7 @@ final class Macros: ObservableObject {
     private func watchPermission() {
         let t = AXIsProcessTrusted()
         if t != trusted { trusted = t; Store.log("macros: Accessibility " + (t ? "allowed" : "off")) }
-        if t && tap == nil { makeTap() }
+        if t && keyTap == nil { makeTaps() }
     }
 
     /// the system's own question, and its settings page (asked only when he opens the macros, not at every start)
@@ -182,78 +233,119 @@ final class Macros: ObservableObject {
         if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(u) }
     }
 
-    private func makeTap() {
-        let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue) | (1 << Macros.sysDefined)
-        guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-                                        eventsOfInterest: CGEventMask(mask), callback: { _, type, ev, ctx in
-            let me = Unmanaged<Macros>.fromOpaque(ctx!).takeUnretainedValue()
-            let swallow = MainActor.assumeIsolated { me.tapped(type, ev) }
-            return swallow ? nil : Unmanaged.passUnretained(ev)
-        }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
-            Store.log("macros: the key tap could not be made"); return
+    /// the plan follows the settings: the bank chosen, its macros and its replaced keys
+    private func publish(_ s: Settings) {
+        let bank = s.memories[s.active - 1], known = Set(s.macros.map(\.uid))
+        var starts = Set<Int>(), remaps: [Int: Int] = [:], triggers = Set<Int>()
+        for (code, id) in codeToId where KeyCodes.modifier[code] == nil {
+            triggers.insert(code)
+            if let uid = bank.macros[id], known.contains(uid) { starts.insert(code) }
+            if let to = bank.remaps[id] { remaps[code] = to }
         }
-        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
-        CGEvent.tapEnable(tap: t, enable: true)
-        tap = t
-        Store.log("macros: key tap on")
+        plan.set(starts: starts, remaps: remaps, triggers: triggers)
+        keyTap?.enable(plan.needed)
+    }
+    private func planMode() {
+        let m: KeyPlan.Mode
+        switch rec {
+        case .idle: m = replacing == nil ? .idle : .replace
+        case .waitTrigger: m = .wait
+        case .recording: m = .record
+        }
+        plan.set(mode: m)
+        keyTap?.enable(plan.needed)
     }
 
-    /// every key on the Mac passes here; true = swallowed (a trigger types nothing)
-    private func tapped(_ type: CGEventType, _ ev: CGEvent) -> Bool {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+    private func makeTaps() {
+        let log: (String) -> Void = { Store.log("macros: " + $0) }
+        let plan = self.plan
+        // every real key, listened to only: nothing waits for it
+        let watch = TapGuard("g815 watch", types: [.keyDown, .keyUp, .flagsChanged], filter: false, log: log) { [weak self] type, ev in
+            if ev.getIntegerValueField(.eventSourceUserData) == KeyCodes.magic { return false }
+            if type != .keyUp { LightShow.shared.keyPressed() }                     // v36: typing stops the light show
+            let code = Int(ev.getIntegerValueField(.keyboardEventKeycode))
+            guard plan.records(code) else { return false }
+            let down: Bool
+            switch type {
+            case .flagsChanged: guard let f = KeyCodes.modifier[code] else { return false }; down = ev.flags.contains(f)
+            case .keyDown: if ev.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return false }; down = true
+            default: down = false
+            }
+            let at = ProcessInfo.processInfo.systemUptime
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.recorded(code, down, at) } }
             return false
         }
-        if ev.getIntegerValueField(.eventSourceUserData) == KeyCodes.magic { return false }
-        if type.rawValue == UInt32(Macros.sysDefined) { return volumeWheel(ev) }
-        if type == .keyDown || type == .flagsChanged { LightShow.shared.keyPressed() }   // v36: typing stops the light show
-        let code = Int(ev.getIntegerValueField(.keyboardEventKeycode))
-        switch type {
-        case .keyDown:
-            let again = ev.getIntegerValueField(.keyboardEventAutorepeat) != 0
-            if let target = replacing {                  // v28: the next key pressed becomes the replacement
-                guard KeyCodes.modifier[code] == nil, codeToId[code] != nil else { return false }
-                swallowed.insert(code); remap(target, to: code); replacing = nil; return true
+        let keys = TapGuard("g815 keys", types: [.keyDown, .keyUp], log: log, onGap: { plan.forget() }) { [weak self] type, ev in
+            if ev.getIntegerValueField(.eventSourceUserData) == KeyCodes.magic { return false }
+            let code = Int(ev.getIntegerValueField(.keyboardEventKeycode))
+            let act = type == .keyDown ? plan.down(code) : plan.up(code)
+            switch act {
+            case .pass: return false
+            case .swallow: return true
+            case .send(let to):
+                Macros.send(to, type == .keyDown, ev.flags, type == .keyDown && ev.getIntegerValueField(.keyboardEventAutorepeat) != 0)
+                return true
+            default:
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.taken(act, code) } }
+                return true
             }
-            if rec == .waitTrigger {
-                guard let id = codeToId[code] else { return false }
-                swallowed.insert(code); trigger(id); return true
-            }
-            if case .recording = rec { if !again { record(code, true) }; return false }
-            if swallowed.contains(code) { return true }
-            if let id = codeToId[code], let m = macro(for: id) { swallowed.insert(code); run(m); return true }
-            if let id = codeToId[code], let to = store.bank.remaps[id] { Macros.send(to, true, ev.flags, again); return true }
-            return false
-        case .keyUp:
-            if swallowed.remove(code) != nil { return true }
-            if let id = codeToId[code], let to = store.bank.remaps[id] { Macros.send(to, false, ev.flags, false); return true }
-            if case .recording = rec { record(code, false) }
-            return false
-        case .flagsChanged:
-            if case .recording = rec, let f = KeyCodes.modifier[code] { record(code, ev.flags.contains(f)) }
-            return false
-        default:
-            return false
         }
+        let wheel = TapGuard("g815 wheel", types: [], extra: 1 << CGEventMask(Macros.sysDefined), log: log,
+                             onGap: { Macros.wheelHeld.clear() }) { [weak self] _, ev in
+            guard let step = Macros.volumeWheel(ev) else { return false }
+            if step != 0 { DispatchQueue.main.async { MainActor.assumeIsolated { self?.backlight(step) } } }
+            return true
+        }
+        guard keys.start() else { Store.log("macros: the key tap could not be made"); return }
+        _ = wheel.start(); _ = watch.start()
+        keyTap = keys; wheelTap = wheel; watchTap = watch
+        follow = store.$s.sink { [weak self] s in MainActor.assumeIsolated { self?.publish(s) } }     // also once, now
+        planMode()
+    }
+
+    /// a key the filter took, on the main thread
+    private func taken(_ act: KeyPlan.Act, _ code: Int) {
+        guard let id = codeToId[code] else { return }
+        switch act {
+        case .replace: if let target = replacing { remap(target, to: code) }; replacing = nil
+        case .trigger: if rec == .waitTrigger { trigger(id) }
+        case .play: if let m = macro(for: id) { run(m) }
+        default: break
+        }
+    }
+    private func recorded(_ code: Int, _ down: Bool, _ at: TimeInterval) {
+        if case .recording = rec { record(code, down, at) }
     }
 
     // ------------------------------------------------------------ v33: Ctrl + the volume wheel = the MacBook's own keyboard backlight
     /// NSSystemDefined (type 14), subtype 8: the media keys. data1 = key << 16 | state << 8; key 0 = volume up,
     /// 1 = volume down; state 0xA = down, 0xB = up. With Control held the wheel steps the MacBook's built-in keyboard backlight
     /// by 10 % (Marko, 14.11.2026; the G815 lights are not touched) and the volume does not move; without Control nothing here is touched.
-    static let sysDefined = 14
-    // MacBacklight: see below
-    private var brightHeld = Set<Int>()
-    private func volumeWheel(_ ev: CGEvent) -> Bool {
-        guard let ns = NSEvent(cgEvent: ev), ns.subtype.rawValue == 8 else { return false }
+    nonisolated static let sysDefined = 14
+    /// the wheel presses taken, so their releases are taken too
+    final class Held: @unchecked Sendable {
+        private let lock = NSLock(); private var keys = Set<Int>()
+        func insert(_ k: Int) { lock.lock(); keys.insert(k); lock.unlock() }
+        func remove(_ k: Int) -> Bool { lock.lock(); defer { lock.unlock() }; return keys.remove(k) != nil }
+        var isEmpty: Bool { lock.lock(); defer { lock.unlock() }; return keys.isEmpty }
+        func clear() { lock.lock(); keys.removeAll(); lock.unlock() }
+    }
+    nonisolated static let wheelHeld = Held()
+    /// on the tap's thread: nil = not ours, +1 / -1 = a step, 0 = swallowed without a step (the release)
+    nonisolated static func volumeWheel(_ ev: CGEvent) -> Int? {
+        let ctrl = ev.flags.contains(.maskControl)
+        guard ctrl || !wheelHeld.isEmpty else { return nil }
+        guard let ns = NSEvent(cgEvent: ev), ns.subtype.rawValue == 8 else { return nil }
         let key = (ns.data1 & 0xFFFF0000) >> 16
-        guard key == 0 || key == 1 else { return false }
+        guard key == 0 || key == 1 else { return nil }
         let down = ((ns.data1 & 0xFF00) >> 8) == 0xA
-        if !down { return brightHeld.remove(key) != nil }          // the matching release of a swallowed press
-        guard ev.flags.contains(.maskControl) else { return false }
-        brightHeld.insert(key)
-        if let v = MacBacklight.step(key == 0 ? 0.1 : -0.1) { say("MacBook keyboard backlight \(Int((v * 100).rounded())) %") }
-        return true
+        if !down { return wheelHeld.remove(key) ? 0 : nil }        // the matching release of a swallowed press
+        guard ctrl else { return nil }
+        wheelHeld.insert(key)
+        return key == 0 ? 1 : -1
+    }
+    private func backlight(_ step: Int) {
+        if let v = MacBacklight.step(step > 0 ? 0.1 : -0.1) { say("MacBook keyboard backlight \(Int((v * 100).rounded())) %") }
     }
 
     // ------------------------------------------------------------ the keyboard's own keys (HID++)
@@ -323,9 +415,8 @@ final class Macros: ObservableObject {
         }
     }
 
-    private func record(_ code: Int, _ down: Bool) {
+    private func record(_ code: Int, _ down: Bool, _ now: TimeInterval) {
         guard steps.count < 4000 else { return }
-        let now = ProcessInfo.processInfo.systemUptime
         if keepDelays && lastAt > 0 {
             let ms = Int(((now - lastAt) * 1000).rounded())
             if ms > 0 { steps.append(.wait(ms)) }
