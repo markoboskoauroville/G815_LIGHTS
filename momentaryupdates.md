@@ -315,3 +315,9 @@ Status: coding v38.
 
 Reading: every app of ours that watches the keyboard or the mouse is checked; none may hold his input.
 Status: v40, the key taps off the main thread (kit tap-guard), the app moved to /Applications.
+
+## 21.12.2026: G1–G5 for MULTICAM (v41)
+> "Rename DaVinci Resolve Actions to DaVinci Resolve Assistant. Add a new option and a new tab called MultiCam. When MultiCam is enabled My G keys on my G keyboard, G1, G2, are MultiCam function. G1 is cut to camera 1. G2 is cut to camera 2. Then G3 is MultiCam mode. ... Then G4 and 5 are to switch angle, not cut. ... it's a function of the next angle, next or previous angle. Same for G1 and G2, make them next and previous angle."
+
+Reading: with Resolve in front and MULTICAM on in DaVinci Resolve Assistant, G1–G5 are not pages: each press goes to the Assistant (distributed notification community.auroville.g815.multicam, key 1–5), which cuts or switches the angle in Resolve.
+**Status:** v41 built by GitHub; to try with the G-keys.

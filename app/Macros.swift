@@ -354,6 +354,14 @@ final class Macros: ObservableObject {
         let pressed = mask & ~gDown
         gDown = mask
         for i in 0..<5 where pressed & (1 << i) != 0 {
+            // v41 (21.12.2026, Marko: "When MultiCam is enabled my G keys ... are MultiCam function"): DaVinci Resolve in
+            // front and MULTICAM on in DaVinci Resolve Assistant: the key goes there (cut / mode / switch angle), no page
+            if case .idle = rec, ResolvePages.resolveInFront, ResolvePages.multicamOn {
+                DistributedNotificationCenter.default().postNotificationName(Notification.Name("community.auroville.g815.multicam"),
+                    object: nil, userInfo: ["key": i + 1], deliverImmediately: true)
+                say("G\(i + 1) → DaVinci Resolve Assistant, MULTICAM")
+                continue
+            }
             // 31.10.2026: DaVinci Resolve in front: G1–G5 open its pages in the page bar's order (ResolvePages.swift)
             if case .idle = rec, ResolvePages.resolveInFront {
                 store.setResolveG(i)                         // v26: lit at once, before Resolve answers

@@ -13,6 +13,15 @@ enum ResolvePages {
 
     static var resolveInFront: Bool { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle }
 
+    /// v41: MULTICAM on in DaVinci Resolve Assistant (its ~/.config/resolve-actions.json, "modules"."multicam") and the
+    /// Assistant running: then G1–G5 are its multicam keys
+    static var multicamOn: Bool {
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: "community.auroville.davinciresolveactions").isEmpty,
+              let d = try? Data(contentsOf: URL(fileURLWithPath: NSHomeDirectory() + "/.config/resolve-actions.json")),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+        return (j["modules"] as? [String: Bool])?["multicam"] ?? false
+    }
+
     private static func attr(_ e: AXUIElement, _ a: String) -> CFTypeRef? {
         var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil
     }
@@ -41,7 +50,7 @@ enum ResolvePages {
         let bar = pageBar()
         guard n < bar.count else { return "G\(n + 1): Resolve shows only \(bar.count) pages" }
         // v24 (Marko: "it does select those things ... but it doesn't actually switch to them"): AXPress only lights the
-        // button in Resolve's Qt page bar; Resolve's own resolve.OpenPage switches, through the DaVinci Resolve Actions router
+        // button in Resolve's Qt page bar; Resolve's own resolve.OpenPage switches, through the DaVinci Resolve Assistant router
         let page = bar[n].name.lowercased()
         // v25 (Marko: "when I press the button, it needs to light up in the user interface of the E16 for DaVinci Resolve"):
         // every press told to E16 for DaVinci Resolve, which lights G(n+1) in its window
