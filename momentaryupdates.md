@@ -327,3 +327,8 @@ Reading: with Resolve in front and MULTICAM on in DaVinci Resolve Assistant, G1â
 
 Reading: while Resolve is in front and MULTICAM is on, all five keys are lit in these colours; MULTICAM off: the page key orange as before; Resolve not in front: the bank's own colours.
 **Status:** v42.
+
+## 22.12.2026: MULTICAM colours swapped (v43)
+> "You need to swap the colors so green will be G4, G5. Yellow will be G3."
+
+**Status:** v43: G1 G2 red, G3 yellow, G4 G5 green.

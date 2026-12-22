@@ -179,10 +179,10 @@ final class Store: ObservableObject {
 
     /// v26: the G-key lit for Resolve's current page (0-4), nil while Resolve is not in front (the bank's colours)
     var resolveG: Int?
-    /// v42 (Marko, 22.12.2026: "G1 and G2 should be red. G3 should be green. G4, G5 should be yellow"): Resolve in front, MULTICAM on:
+    /// v43 (Marko, 22.12.2026: "G1 and G2 should be red", then "green will be G4, G5. Yellow will be G3"): Resolve in front, MULTICAM on:
     /// cut to the next / previous angle, multicam mode, switch to the next / previous angle
     static let multicamG = -2
-    static let multicamColours: [(UInt8, UInt8, UInt8)] = [(255, 0, 0), (255, 0, 0), (0, 255, 0), (255, 200, 0), (255, 200, 0)]
+    static let multicamColours: [(UInt8, UInt8, UInt8)] = [(255, 0, 0), (255, 0, 0), (255, 200, 0), (0, 255, 0), (0, 255, 0)]
 
     /// v30 NIGHT (Marko, 8.11.2026: "darken all the lights on my keyboard, leaving Control Command out and F1 on the lowest
     /// brightness ... when I'm lighting the screen up, the keyboard comes back"). The API: the distributed notification
@@ -225,7 +225,7 @@ final class Store: ObservableObject {
                 return
             }
             if ResolvePages.multicamOn {                    // v42: the keys cut and switch angles, so they wear those colours
-                if self.resolveG != Store.multicamG { self.resolveG = Store.multicamG; self.paint(KeyCodes.gKeys); Store.log("resolve: MULTICAM on, G1 G2 red, G3 green, G4 G5 yellow") }
+                if self.resolveG != Store.multicamG { self.resolveG = Store.multicamG; self.paint(KeyCodes.gKeys); Store.log("resolve: MULTICAM on, G1 G2 red, G3 yellow, G4 G5 green") }
                 return
             }
             DispatchQueue.global(qos: .utility).async {
