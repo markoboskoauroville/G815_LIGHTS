@@ -332,3 +332,5 @@ Reading: while Resolve is in front and MULTICAM is on, all five keys are lit in 
 > "You need to swap the colors so green will be G4, G5. Yellow will be G3."
 
 **Status:** v43: G1 G2 red, G3 yellow, G4 G5 green.
+
+**Status, 22.12.2026 at the close:** v43 built and installed; his look at the colours waits.
