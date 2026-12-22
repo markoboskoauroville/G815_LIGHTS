@@ -180,3 +180,6 @@ The log showed every `night on/off` arriving, no error, the wire thread idle (sa
 - Every key of the Mac waited for this app's main thread. A filter tap goes on its own thread, decides from a small locked plan, and is switched off while no key has a job.
 - macOS's latency figure for a tap (CGGetEventTapList) showed 3.2 s for this app while a timing probe at the tail of all taps measured 2.5 ms: it counts from event stamps. Only the callback's own time is evidence.
 - A replaced key's release must be the release of the key it was replaced by when it went DOWN, not by the bank chosen at the release.
+
+## 22.12.2026: a posted function key needs the fn flag to fire a hot key (v44)
+F3 sent by `macro do 'Send "{F3}"'` never fired the Carbon hot key, while the app's own tap saw it. Control with a listener on F4: without flags nothing, with `kCGEventFlagMaskSecondaryFn` it fired. The macro sends no flags. So a test of an F-key shortcut posts the key with the fn flag (tests/f3_claude.py, inside a lock with "keys": "pass"). Check the front app before the lock lets go: its lease ends after 4 idle seconds and gives his app back (pass "idle").

@@ -339,4 +339,4 @@ Reading: while Resolve is in front and MULTICAM is on, all five keys are lit in 
 > "Create shortcut key. When I press F3, I want to see Claude application jump in front and color this key in my keyboard to be red."
 
 Reading: F3 pressed in any app = Claude.app in front (started if it is not running); the F3 key is red in every bank. NIGHT keeps its own rule (dark but ⌃⌥⌘F1).
-**Status:** v44 being built.
+**Status:** v44 installed 22.12.2026; F3 with Finder in front brought Claude forward (tests/f3_claude.py). His own press and his look at the red key wait.
