@@ -334,3 +334,9 @@ Reading: while Resolve is in front and MULTICAM is on, all five keys are lit in 
 **Status:** v43: G1 G2 red, G3 yellow, G4 G5 green.
 
 **Status, 22.12.2026 at the close:** v43 built and installed; his look at the colours waits.
+
+## 22.12.2026: F3 brings Claude to the front, F3 red (v44)
+> "Create shortcut key. When I press F3, I want to see Claude application jump in front and color this key in my keyboard to be red."
+
+Reading: F3 pressed in any app = Claude.app in front (started if it is not running); the F3 key is red in every bank. NIGHT keeps its own rule (dark but ⌃⌥⌘F1).
+**Status:** v44 being built.
