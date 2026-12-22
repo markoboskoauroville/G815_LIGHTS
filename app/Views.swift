@@ -8,7 +8,7 @@
 import SwiftUI
 import IOKit.hid
 
-let VERSION = 43
+let VERSION = 44
 /// v22 (Marko, 30.10.2026: "If permissions are not set, it needs to have text in the top right"): PERMISSIONS.
 /// v14: the app updates itself from GitHub (Update.swift); the version number still opens the page.
 /// where the version number top right takes him (v13, 8.10.2026: "clickable so it takes me to GitHub to download the
@@ -596,6 +596,9 @@ struct MainView: View {
                     Text(idle.running ? "running · a key stops it" : "waiting").font(mono(11, .regular)).foregroundColor(.dimSand)
                 }
                 Spacer(minLength: 0)
+                // v44: the keys that work now, always on the screen
+                Text(AppKey.line).font(mono(11, .regular)).foregroundColor(.dimSand).lineLimit(1)
+                    .accessibilityIdentifier("app-keys")
             }
         }
         // the RECHECK report floats over the board, so the window's layout never grows (inline, it blanked the window)

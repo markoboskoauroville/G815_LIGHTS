@@ -269,7 +269,8 @@ final class Store: ObservableObject {
     }
 
     var bank: Bank { s.memories[s.active - 1] }
-    func key(_ id: String) -> KeyLight { bank.keys[id] ?? bank.base }
+    /// v44: a key that opens an app (HotKey.swift) wears its own colour in every bank, on the keyboard and in the drawing
+    func key(_ id: String) -> KeyLight { AppKey.lights[id] ?? bank.keys[id] ?? bank.base }
 
     func save() {
         try? FileManager.default.createDirectory(at: Store.dir, withIntermediateDirectories: true)
