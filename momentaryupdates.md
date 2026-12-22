@@ -321,3 +321,9 @@ Status: v40, the key taps off the main thread (kit tap-guard), the app moved to 
 
 Reading: with Resolve in front and MULTICAM on in DaVinci Resolve Assistant, G1–G5 are not pages: each press goes to the Assistant (distributed notification community.auroville.g815.multicam, key 1–5), which cuts or switches the angle in Resolve.
 **Status:** v41 built by GitHub; to try with the G-keys.
+
+## 22.12.2026: colours of G1–G5 for MULTICAM (v42)
+> "Buttons for MC, multicamera, are working, G1 to G5, But we need to color them properly. G1 and G2 should be red. G3 should be green. G4, G5 should be yellow."
+
+Reading: while Resolve is in front and MULTICAM is on, all five keys are lit in these colours; MULTICAM off: the page key orange as before; Resolve not in front: the bank's own colours.
+**Status:** v42.

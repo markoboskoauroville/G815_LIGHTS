@@ -179,6 +179,10 @@ final class Store: ObservableObject {
 
     /// v26: the G-key lit for Resolve's current page (0-4), nil while Resolve is not in front (the bank's colours)
     var resolveG: Int?
+    /// v42 (Marko, 22.12.2026: "G1 and G2 should be red. G3 should be green. G4, G5 should be yellow"): Resolve in front, MULTICAM on:
+    /// cut to the next / previous angle, multicam mode, switch to the next / previous angle
+    static let multicamG = -2
+    static let multicamColours: [(UInt8, UInt8, UInt8)] = [(255, 0, 0), (255, 0, 0), (0, 255, 0), (255, 200, 0), (255, 200, 0)]
 
     /// v30 NIGHT (Marko, 8.11.2026: "darken all the lights on my keyboard, leaving Control Command out and F1 on the lowest
     /// brightness ... when I'm lighting the screen up, the keyboard comes back"). The API: the distributed notification
@@ -218,6 +222,10 @@ final class Store: ObservableObject {
             guard let self else { return }
             if !ResolvePages.resolveInFront {
                 if self.resolveG != nil { self.resolveG = nil; self.paint(KeyCodes.gKeys); Store.log("resolve: not in front, G-keys back to the bank") }
+                return
+            }
+            if ResolvePages.multicamOn {                    // v42: the keys cut and switch angles, so they wear those colours
+                if self.resolveG != Store.multicamG { self.resolveG = Store.multicamG; self.paint(KeyCodes.gKeys); Store.log("resolve: MULTICAM on, G1 G2 red, G3 green, G4 G5 yellow") }
                 return
             }
             DispatchQueue.global(qos: .utility).async {
@@ -289,7 +297,7 @@ final class Store: ObservableObject {
                     // v26 (Marko, 31.10.2026: "by default those G keys have no light when I press them. So only one key should
                     // light at a time"): while Resolve is in front, the G-key of its current page orange, the other G-keys dark
                     if let lit = self.resolveG, let g = KeyCodes.gKeys.firstIndex(of: id) {
-                        c = g == lit ? (255, 110, 0) : (0, 0, 0)
+                        c = lit == Store.multicamG ? Store.multicamColours[g] : g == lit ? (255, 110, 0) : (0, 0, 0)
                     }
                     if self.night {
                         // v31 (Marko, 8.11.2026: "the color is changing to white. Please, F1 is red. Control and Command are
