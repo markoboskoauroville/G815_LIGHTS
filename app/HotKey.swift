@@ -44,6 +44,9 @@ struct AppKey {
     static let all = [
         AppKey(key: "39", legend: "F3", code: UInt32(kVK_F3), bundle: "com.anthropic.claudefordesktop", app: "Claude",
                light: KeyLight(c: "ff0000", b: 100)),
+        // v45: "make F4 bring Firefox in the foreground, same as we have F3 for Claude"
+        AppKey(key: "3a", legend: "F4", code: UInt32(kVK_F4), bundle: "org.mozilla.firefox", app: "Firefox",
+               light: KeyLight(c: "ff5000", b: 100)),
     ]
     static let lights = Dictionary(uniqueKeysWithValues: all.map { ($0.key, $0.light) })
     /// the window's line of keys that work now
