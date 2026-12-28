@@ -220,12 +220,12 @@ final class Store: ObservableObject {
     func followResolve() {
         resolveTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
-            if !ResolvePages.resolveInFront {
-                if self.resolveG != nil { self.resolveG = nil; self.paint(KeyCodes.gKeys); Store.log("resolve: not in front, G-keys back to the bank") }
+            if ResolvePages.multicamKeys {                  // v42 their colours, v46 whatever app is in front
+                if self.resolveG != Store.multicamG { self.resolveG = Store.multicamG; self.paint(KeyCodes.gKeys); Store.log("resolve: MULTICAM on, G1 G2 red, G3 yellow, G4 G5 green") }
                 return
             }
-            if ResolvePages.multicamOn {                    // v42: the keys cut and switch angles, so they wear those colours
-                if self.resolveG != Store.multicamG { self.resolveG = Store.multicamG; self.paint(KeyCodes.gKeys); Store.log("resolve: MULTICAM on, G1 G2 red, G3 yellow, G4 G5 green") }
+            if !ResolvePages.resolveInFront {
+                if self.resolveG != nil { self.resolveG = nil; self.paint(KeyCodes.gKeys); Store.log("resolve: not in front, G-keys back to the bank") }
                 return
             }
             DispatchQueue.global(qos: .utility).async {
@@ -309,6 +309,7 @@ final class Store: ObservableObject {
                 }
             }
             try kb.setKeys(keys)
+            for k in keys { if let g = KeyCodes.gKeys.firstIndex(of: String(format: "%02x", k.0)) { GShown.set(g, String(format: "%02x%02x%02x", k.1, k.2, k.3)) } }
             DispatchQueue.main.async { self?.connected = true; self?.error = "" }
         }
     }
@@ -706,4 +707,12 @@ final class Store: ObservableObject {
         s.presets.insert(p, at: min(to, s.presets.count))
         save()
     }
+}
+
+/// v46: the colours G1–G5 were last given by the bank's paint, for GET /status ("g_keys") and the tests
+enum GShown {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var c = ["", "", "", "", ""]
+    static func set(_ i: Int, _ hex: String) { lock.lock(); c[i] = hex; lock.unlock() }
+    static var all: [String] { lock.lock(); defer { lock.unlock() }; return c }
 }

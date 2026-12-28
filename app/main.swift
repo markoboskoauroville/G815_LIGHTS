@@ -40,6 +40,11 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             DistributedNotificationCenter.default().postNotificationName(.init("community.auroville.g815lights.night.ack"), object: nil,
                 userInfo: ["on": on ? "1" : "0"], deliverImmediately: true)
         }
+        // v46: ["key": 1...5] = G(n) pressed and let go, the same way in as the keyboard's own report (tests)
+        DistributedNotificationCenter.default().addObserver(forName: .init("community.auroville.g815lights.gkey"), object: nil, queue: .main) { [weak self] n in
+            guard let k = n.userInfo?["key"] as? Int, (1...5).contains(k) else { return }
+            MainActor.assumeIsolated { self?.store?.macros.gKeys(1 << (k - 1)); self?.store?.macros.gKeys(0) }
+        }
         // the G815's light interface sits beside its keys, so macOS asks for Input Monitoring; this shows
         // the system's own question once (System Settings > Privacy & Security > Input Monitoring)
         // v22: never at login (--background, --login): the window's PERMISSIONS waits for him (swift-apps.md)

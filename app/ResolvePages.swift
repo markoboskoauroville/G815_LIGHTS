@@ -22,6 +22,13 @@ enum ResolvePages {
         return (j["modules"] as? [String: Bool])?["multicam"] ?? false
     }
 
+    /// v46 (Marko, 28.12.2026: "when I enable multicam in my Resolve helper assistant, then the G keys are always lighting
+    /// up. Foreground or not foreground of DaVinci Resolve doesn't matter"): G1–G5 are the multicam keys in every app while
+    /// the Assistant's MULTICAM is on and Resolve runs. The Assistant lends Resolve the focus for the key and gives it back.
+    static var multicamKeys: Bool {
+        multicamOn && !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty
+    }
+
     private static func attr(_ e: AXUIElement, _ a: String) -> CFTypeRef? {
         var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil
     }

@@ -262,7 +262,7 @@ final class LightShow: @unchecked Sendable {
         var r: [String: Any] = ["ok": true, "active": _active, "mode": mode, "show": showName, "frames": frames,
                                 "fps": Double(recent) / 5, "keys": caps.count, "gamma": gamma, "gain": gain, "fit": fit,
                                 "http_port": Int(Self.httpPort), "stream_port": Int(Self.streamPort), "version": VERSION, "paused": isPaused,
-                                "idle_show": IdleShow.shared.statusDict()]
+                                "idle_show": IdleShow.shared.statusDict(), "g_keys": GShown.all]
         r["last_frame_age"] = lastFrameAt == .distantPast ? -1 : now.timeIntervalSince(lastFrameAt)
         if !errorText.isEmpty { r["last_error"] = errorText }
         return r

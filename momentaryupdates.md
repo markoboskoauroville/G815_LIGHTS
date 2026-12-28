@@ -340,3 +340,9 @@ Reading: while Resolve is in front and MULTICAM is on, all five keys are lit in 
 
 Reading: F3 pressed in any app = Claude.app in front (started if it is not running); the F3 key is red in every bank. NIGHT keeps its own rule (dark but ⌃⌥⌘F1).
 **Status:** v44 installed 22.12.2026; F3 with Finder in front brought Claude forward (tests/f3_claude.py). His own press and his look at the red key wait.
+
+## 28.12.2026: the multicam keys work and stay lit in every app (v46)
+> "When DaVinci Resolve is not in the foreground, my G keys don't work for switching cameras. So that must be available ... when I enable multicam in my Resolve helper assistant, then the G keys are always lighting up. Foreground or not foreground of DaVinci Resolve doesn't matter."
+
+Reading: MULTICAM on in DaVinci Resolve Assistant and Resolve running: G1–G5 go to the Assistant and wear the multicam colours whatever app is in front. MULTICAM off or Resolve closed: the bank's macros and colours.
+**Status:** v46 built on the Mac and installed 28.12.2026; DAVINCI_RESOLVE_ASSISTANT tests/multicam_behind.sh green (presses by notification, colours read from /status). His own press waits.
